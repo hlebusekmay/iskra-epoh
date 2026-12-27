@@ -49,23 +49,61 @@ function pine(g, x, base, h, col) {
   }
 }
 function birch(g, x, base, h, rnd) {
-  ink(g, [[x - 7, base], [x - 3, base - h], [x + 4, base - h], [x + 8, base]], '#e8e2d4', 2.2, x | 0);
-  for (let i = 0; i < h / 22; i++) line(g, x - 4 + rnd() * 3, base - i * 22 - 10, x + 2 + rnd() * 4, base - i * 22 - 12, '#2c2420', 2.4);
-  for (let i = 0; i < 5; i++) {
-    const bx = x + (rnd() - .5) * 90, by = base - h + 20 + rnd() * 70;
-    line(g, x, by + 30, bx, by, '#4a3a30', 2.4);
-    for (let k = 0; k < 14; k++) ellipse(g, bx + (rnd() - .5) * 44, by + (rnd() - .5) * 34, 6 + rnd() * 5, 4 + rnd() * 3, alpha(rnd() < .5 ? '#d99a32' : '#c4762a', .9), 0, rnd() * 3);
+  g.save();
+  g.translate(x,base);
+  g.scale(1,h/240);
+  const lean=rnd()*16-8;
+  const axis=y=>lean*y/240+3*Math.sin(y/38);
+  const width=y=>7-y*.026;
+  const bark='#382c31';
+  const trunk=(side)=>Array.from({length:24},(_,i)=>[axis(i*10)+side*width(i*10),-i*10]);
+  const outline=trunk(-1).concat(trunk(1).reverse());
+  g.beginPath();
+  for(const [a,b] of outline) g.lineTo(a,b);
+  g.closePath(); g.fillStyle='#fff5de'; g.fill();
+  g.save(); g.clip();
+  for(let y=4;y<216;y+=8+rnd()*10){
+    const d=rnd()<.5?-1:1, a=axis(y)+d*width(y);
+    line(g,a,-y,a-d*width(y)*(.4+rnd()),-y-1.6,bark,1+rnd()*2);
   }
+  g.restore();g.strokeStyle=bark;g.lineWidth=1.6;
+  g.beginPath();for(const [a,b] of outline)g.lineTo(a,b);g.closePath();g.stroke();
+  const leaves=[];
+  for(let i=0;i<10;i++){
+    const d=i%2?1:-1, y=88+i*13+rnd()*7;
+    const a=axis(y), reach=(52-i*3)*( .78+rnd()*.36);
+    const b=a+d*reach, c=-y-34-rnd()*12+i*1.6;
+    g.beginPath();g.moveTo(a,-y);g.quadraticCurveTo(a+d*reach*.52,c-5,b,c);
+    g.strokeStyle=bark;g.lineWidth=2.3-i*.11;g.stroke();
+    for(let j=0;j<3;j++){
+      const tx=b-d*j*reach*.26,ty=c+j*j*2;
+      const ex=tx+d*(8+rnd()*6),ey=ty+(j===1?-15:13+rnd()*12);
+      g.beginPath();g.moveTo(tx,ty);g.quadraticCurveTo(ex,ty-6,ex,ey);g.lineWidth=1.3;g.stroke();
+      leaves.push([ex,(ty+ey)/2]);
+    }
+  }
+  leaves.push([axis(230),-234]);
+  for(const [a,b] of leaves){
+    ellipse(g,a,b,12,16,'#bd691e',0,.2);
+    for(let k=0;k<14;k++){
+      const angle=k*2.4,r=Math.sqrt(rnd());
+      const dx=Math.cos(angle)*15*r,dy=Math.sin(angle)*20*r;
+      ellipse(g,a+dx,b+dy,4+rnd()*3,3+rnd()*2,
+        dy+rnd()*12<0?'#ffcd57':rnd()<.55?'#e89b2a':'#d57c22',0,angle);
+    }
+  }
+  g.restore();
 }
 function izba(g, x, base, s, rnd, lit) {
   const w = 170 * s, h = 92 * s;
+  // Paint chimney behind the roof, with enough overlap on both edges.
+  rrect(g,x+w*.66,base-h-96*s,18*s,75*s,0,'#91543b',2);
   box(g, x, base - h, w, h, '#7a5034', 2.6);
   for (let i = 1; i < 6; i++) line(g, x, base - h + i * h / 6, x + w, base - h + i * h / 6, '#4e3020', 2);
   for (let i = 0; i < 6; i++) { circle(g, x, base - h + i * h / 6 + h / 12, h / 13, '#a0744c', 1.6); circle(g, x + w, base - h + i * h / 6 + h / 12, h / 13, '#a0744c', 1.6); }
   ink(g, [[x - 18 * s, base - h], [x + w / 2, base - h - 78 * s], [x + w + 18 * s, base - h]], '#5a3a2a', 2.6, x | 0);
   ink(g, [[x - 24 * s, base - h + 3], [x + w / 2, base - h - 90 * s], [x + w + 24 * s, base - h + 3], [x + w + 12 * s, base - h + 3], [x + w / 2, base - h - 76 * s], [x - 12 * s, base - h + 3]], '#e9e6de', 2, (x | 0) + 1);
   circle(g, x + w / 2, base - h - 30 * s, 11 * s, lit ? '#ffd978' : '#2c201c', 2);
-  box(g, x + w * .66, base - h - 96 * s, 18 * s, 34 * s, '#8a5a48', 2);
   for (const wx of [.14, .58]) {
     const X = x + w * wx, Y = base - h * .76, ww = w * .27, hh = h * .46;
     box(g, X - 6 * s, Y - 6 * s, ww + 12 * s, hh + 12 * s, '#d9e4e6', 2);
@@ -184,6 +222,27 @@ const THEMES = {
   },
 
   village: {
+    dyn(g,camX,t,V){
+      const offset=-((camX*.42)%TW+TW)%TW;
+      g.save();
+      for(let tile=offset-TW;tile<V.w+TW;tile+=TW){
+        for(let house=70;house<TW;house+=390){
+          const x=tile+(house+170*.66+9)*(TW+1)/TW;
+          if(x<-85||x>V.w+30)continue;
+          for(let k=0;k<3;k++){
+            const age=(t+house*.013+8-k*.48)%8;
+            if(age>3.7)continue;
+            const u=age/3.7, r=3+u*13;
+            const cx=x+u*u*48+Math.sin(age*3+k)*u*5,cy=V.gy-236-79*u;
+            const mist=g.createRadialGradient(cx,cy,0,cx,cy,r);
+            mist.addColorStop(0,'rgba(255,244,227,.64)');mist.addColorStop(1,'rgba(245,237,228,0)');
+            g.globalAlpha=Math.min(1,u*10)*(1-u*u);
+            g.fillStyle=mist;g.fillRect(cx-r,cy-r,r*2,r*2);
+          }
+        }
+      }
+      g.restore();
+    },
     sky: ['#1c2546', '#4a4a72', '#b7707a', '#efb27c'], sun: { x: .2, y: .55, r: 34, c: '#ffd9a8' },
     clouds: ['#8a6a8c', 6], ground: '#4a3a2e', top: '#e4e0da', plat: 'wood', fx: 'snow', light: '#ffc870',
     far(g, rnd, wrap) {
@@ -197,7 +256,12 @@ const THEMES = {
     mid(g, rnd, wrap) {
       g.fillStyle = '#cfcad6'; g.fillRect(0, LH - 66, TW, 66);
       for (let x = 70; x < TW; x += 390) wrap(x, 220, X => izba(g, X, LH - 48, 1, rnd, false));
-      for (let x = 310; x < TW; x += 390) wrap(x, 90, X => birch(g, X, LH - 40, 210 + rnd() * 60, rnd));
+      for (let x = 310; x < TW; x += 390) wrap(x, 90, X => {
+        birch(g, X, LH - 40, 210 + RNG(x+75)() * 60, RNG(x+2051));
+        ellipse(g,X+5,LH-38,29,4,"#aba6b9",0);
+        ellipse(g,X-4,LH-40,19,5,"#f6f2ec",0);
+        ellipse(g,X+10,LH-40,11,3,"#ebe7ef",0);
+      });
       grain(g, 12); haze(g, '#4a3a62', .2);
     },
     near(g, rnd, wrap) {
@@ -270,7 +334,7 @@ const THEMES = {
       grain(g, 16);
     },
     near(g, rnd, wrap) {
-      for (let x = 0; x < TW; x += 280) wrap(x + 40, 100, X => { birch(g, X, LH, 170 + rnd() * 50, rnd); });
+      for (let x = 0; x < TW; x += 280) wrap(x + 40, 100, X => { birch(g, X, LH, 170 + RNG(x+95)() * 50, RNG(x+4021)); });
       for (let x = 0; x < TW; x += 18) line(g, x + rnd() * 12, LH, x + rnd() * 20 - 4, LH - 8 - rnd() * 18, '#6a8a44', 3);
     },
   },

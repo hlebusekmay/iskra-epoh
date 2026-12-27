@@ -412,6 +412,7 @@ function bubble(x, y, text, col = '#fff6d0') {
   rrect(g, x - w / 2, y - 16, w, 30, 15, col, 2.6); txt(g, text, x, y, 15, '#22160f');
 }
 function drawStation(x, y, st, done) {
+  if(st.puz==='wires') return antiqueStation(g,x,y,done);
   const Th = THEMES[L.theme];
   if (st.kind === 'lamppost') {
     box(g, x - 26, y - 14, 52, 14, '#4a4a54', 2.6); ink(g, [[x - 8, y - 14], [x - 5, y - 230], [x + 5, y - 230], [x + 8, y - 14]], '#2c2c34', 2.8, 4, .6);

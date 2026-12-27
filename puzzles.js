@@ -126,6 +126,68 @@ class ArcPuzzle extends Puzzle {
 }
 
 /* ---------- 2. Провода: повернуть звенья так, чтобы свет дошёл до всех ламп ---------- */
+function oldMeter(g,x,y,r,label,power){
+  g.save();g.translate(x,y);g.scale(r/40,r/40);
+  circle(g,0,0,40,'#302421',2);
+  circle(g,0,0,36,'#c49350',1.8);
+  circle(g,0,0,32,'#f8e6bf',2);
+  for(let i=-5;i<=5;i++){
+    const a=i*.215,b=i%5?24:20;
+    line(g,Math.sin(a)*28,4-Math.cos(a)*28,Math.sin(a)*b,4-Math.cos(a)*b,i>3?'#ac3920':'#352520',1.8);
+  }
+  const a=power*1.93-1.05;
+  line(g,0,4,Math.sin(a)*25,4-Math.cos(a)*25,'#912f1f',2.4);
+  circle(g,0,4,3,'#211b18',0);
+  txt(g,label,0,17,15,'#352820');
+  g.restore();
+}
+function knifeSwitch(g,x,y,on){
+  rrect(g,x-13,y-23,26,46,5,'#edd9af',2);
+  for(const d of [-14,14])circle(g,x,y+d,5,'#c48b45',1.7);
+  const a=x+(on?0:14),b=y+(on?-18:-8);
+  line(g,x,y+14,a,b,'#38241a',7);
+  line(g,x,y+14,a,b,'#e1ae5e',4);
+  line(g,a-5,b,a+5,b,'#311d1c',8);
+  line(g,a-4,b-1,a+4,b-1,'#a64429',3);
+}
+function antiqueStation(g,x,y,on){
+  g.save();g.translate(x,y);
+  for(const d of [-53,53])box(g,d-6,-37,12,37,'#51311d',2);
+  rrect(g,-76,-173,152,152,5,'#824426',3);
+  rrect(g,-68,-165,136,136,3,'#31403c',2);
+  rrect(g,-57,-159,114,19,3,'#ebc584',2);
+  txt(g,'КАШИНО • 1920',0,-149,12,'#36231a');
+  oldMeter(g,-32,-110,25,'V',on?.79:0);
+  oldMeter(g,32,-110,25,'A',on?.63:0);
+  for(const d of [-43,0,43])knifeSwitch(g,d,-58,on);
+  if(on)glow(g,0,-148,53,'#ffce67',.42);
+  g.restore();
+}
+function antiquePanel(g,w){
+  g.save();
+  g.fillStyle='#65341f';g.fillRect(0,0,720,440);
+  for(let i=0;i<440;i+=24){
+    line(g,0,i,720,i,'#432419',2);
+    line(g,0,i+2,720,i+2,'#925531',1);
+  }
+  rrect(g,10,8,700,424,12,'#c58b4a',3);
+  rrect(g,16,14,688,412,8,'#243331',2);
+  for(const x of [28,692])for(const y of [26,210,413]){
+    circle(g,x,y,6,'#d7ad6d',1.5);line(g,x-3,y+2,x+3,y-2,'#52321c',1.6);
+  }
+  rrect(g,200,26,320,40,4,'#e3bd7a',2);
+  txt(g,'КАШИНО  •  1920',360,47,22,'#38231b');
+  const power=[...w.lamps].filter(i=>w.lit.has(i)).length/w.lamps.size;
+  for(const x of [100,620]){
+    oldMeter(g,x,159,55,x===100?'V':'A',x===100?.78:power);
+    txt(g,x===100?'НАПРЯЖЕНИЕ':'ТОК',x,237,14,'#f7d599');
+    g.save();g.translate(x,306);g.scale(1.35,1.35);
+    knifeSwitch(g,0,0,x===100||power===1);g.restore();
+  }
+  rrect(g,w.ox-9,w.oy-9,w.w*w.cs+18,w.h*w.cs+18,7,'#ad7740',3);
+  g.restore();
+}
+
 class WirePuzzle extends Puzzle {
   constructor(o) { super({ rounds: 3, pal: ['#171a26', '#232a3a'], ...o }); this.sizes = [[3, 3], [4, 3], [4, 4]]; this.init(); }
   init() {
@@ -145,12 +207,19 @@ class WirePuzzle extends Puzzle {
       const leaves = masks.map((m, i) => i && [1, 2, 4, 8].includes(m) ? i : -1).filter(i => i >= 0);
       if (leaves.length >= 2 && leaves.length <= 6) { this.lamps = new Set(leaves); break; }
     }
-    this.base = masks; this.rot = masks.map(() => Math.floor(r() * 4)); this.ang = this.rot.map(v => v * Math.PI / 2);
-    this.tgt = this.rot.slice();
+    this.turning = new Set(); this.base = masks;
+    this.tgt = masks.map((_,i) => this.fixed(i) ? 0 : Math.floor(r()*4));
     this.ox = (PV.W - w * this.cs) / 2; this.oy = (PV.H - h * this.cs) / 2 + 14;
-    this.lit = this.calc(); if (this.solved()) { this.rot[1] = (this.rot[1] + 1) % 4; this.tgt = this.rot.slice(); this.lit = this.calc(); }
+    this.lit = this.calc();
+    if (this.solved()) {
+      const k = masks.findIndex((m,i)=> !this.fixed(i) && m!==15);
+      this.tgt[k] = (this.tgt[k]+1)%4;
+      this.lit = this.calc();
+    }
+    this.ang = this.tgt.map(v=>v*Math.PI/2);
   }
-  mask(i) { return rotMask(this.base[i], this.tgt[i]); }
+  fixed(i) { return this.base[i]===15; }
+  mask(i) { return this.turning?.has(i) ? 0 : rotMask(this.base[i],this.tgt[i]); }
   calc() {
     const w = this.w, h = this.h, seen = new Set([0]), q = [0];
     while (q.length) {
@@ -166,27 +235,49 @@ class WirePuzzle extends Puzzle {
   tap(x, y) {
     const cx = Math.floor((x - this.ox) / this.cs), cy = Math.floor((y - this.oy) / this.cs);
     if (cx < 0 || cy < 0 || cx >= this.w || cy >= this.h) return;
-    const i = cy * this.w + cx; this.tgt[i] = (this.tgt[i] + 1) % 4; this.ang[i] = this.ang[i]; this.lit = this.calc(); SFX.play('click');
-    if (this.solved()) { for (const l of this.lamps) { } SFX.play('lamp'); this.good('Все лампы горят!'); this.next(); }
+    const i = cy*this.w + cx;
+    if (this.fixed(i) || this.done || this.pendingNext) return;
+    this.tgt[i]++;
+    this.turning.add(i);
+    this.lit = this.calc();
+    SFX.play('click');
   }
   update(dt) {
-    if (!this.tick(dt) && !this.pendingNext) return;
-    for (let i = 0; i < this.ang.length; i++) {
-      const goal = this.tgt[i] * Math.PI / 2; let d = goal - this.ang[i];
-      while (d < -.01) d += TAU; if (d > TAU - .01) d = 0;
-      this.ang[i] += Math.min(d, dt * 14);
-      if (Math.abs(((this.ang[i] - goal) % TAU + TAU) % TAU) < .02) this.ang[i] = goal;
+    if (!this.tick(dt)) return;
+    let changed = false;
+    for (const i of this.turning) {
+      const goal = this.tgt[i]*Math.PI/2;
+      this.ang[i] = Math.min(goal,this.ang[i]+dt*16);
+      if (this.ang[i]===goal) {
+        this.turning.delete(i);
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    this.lit = this.calc();
+    if (!this.turning.size && this.solved()) {
+      SFX.play('lamp'); this.good('Все лампы горят!'); this.next();
     }
   }
   render(g) {
-    pBg(g, this.pal);
+    antiquePanel(g,this);
     const cs = this.cs;
-    for (let i = 0; i < this.w * this.h; i++) {
-      const x = this.ox + (i % this.w) * cs, y = this.oy + ((i / this.w) | 0) * cs, lit = this.lit.has(i);
-      rrect(g, x + 3, y + 3, cs - 6, cs - 6, 9, lit ? '#3a3220' : '#1b1d26', 2.4);
+    for(let i=0;i<this.base.length;i++){
+      const x=this.ox+i%this.w*cs, y=this.oy+Math.floor(i/this.w)*cs;
+      rrect(g,x+3,y+3,cs-6,cs-6,9,this.lit.has(i)?'#53371d':'#312727',2.4);
+    }
+    for (let i=0;i<this.base.length;i++) {
+      const x=this.ox+i%this.w*cs, y=this.oy+Math.floor(i/this.w)*cs, lit=this.lit.has(i);
       g.save(); g.translate(x + cs / 2, y + cs / 2); g.rotate(this.ang[i] - 0);
       const m = this.base[i];
-      for (const [bit, dx, dy] of [[1, 0, -1], [2, 1, 0], [4, 0, 1], [8, -1, 0]]) if (m & bit) { limb(g, [[0, 0], [dx * cs / 2, dy * cs / 2]], 9, lit ? '#ffd45a' : '#9a6a3c'); }
+      g.lineCap='butt';
+      for(const [width,color] of [[16,'#100f18'],[11,lit?'#ffcd45':'#bb8151'],[3,lit?'#fff5b0':'#efb77d']]){
+        g.beginPath();
+        for(const [bit,dx,dy] of [[1,0,-1],[2,1,0],[4,0,1],[8,-1,0]]) if(m&bit){
+          g.moveTo(0,0); g.lineTo(dx*(cs/2+.4),dy*(cs/2+.4));
+        }
+        g.strokeStyle=color; g.lineWidth=width; g.stroke();
+      }
       circle(g, 0, 0, 8, lit ? '#ffe9a0' : '#7a5230', 2.4);
       g.restore();
       if (i === 0) {
@@ -200,7 +291,7 @@ class WirePuzzle extends Puzzle {
         rrect(g, bx - 6, by + 12, 12, 8, 2, '#6a5a44', 2);
       }
     }
-    txt(g, 'Нажимай на звенья — они поворачиваются. Соедини все лампы с динамо ⚡', 360, 420, 14, '#c9b49a', 'center', false);
+    txt(g, 'Поворачивай звенья, лампы и динамо ⚡, чтобы замкнуть цепь.', 360, 405, 14, '#c9b49a', 'center', false);
   }
 }
 

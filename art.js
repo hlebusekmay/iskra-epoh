@@ -92,7 +92,8 @@ function blotches(g, x, y, w, h, col, n, seed, rmax = 40, a = .08) {
   }
 }
 function cloud(g, x, y, s, col, a = .8) {
-  const r = RNG((x * 13 + y) | 0);
+  // Horizontal drift and camera movement must preserve the silhouette.
+  const r = RNG(Math.imul(Math.round(y), 2654435761) ^ Math.round(s * 100));
   g.fillStyle = alpha(col, a);
   g.beginPath();
   for (let i = 0; i < 7; i++) {
